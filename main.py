@@ -1,26 +1,38 @@
 
-from datetime import datetime, timezone
+import os
+from google import genai
 
-PROJECT_NAME = "InstaPilot AI"
-VERSION = "0.1.0"
+def main():
+    api_key = os.environ.get("GEMINI_API_KEY")
 
+    if not api_key:
+        raise ValueError("GEMINI_API_KEY is missing")
 
-def run():
-    now = datetime.now(timezone.utc)
+    client = genai.Client(api_key=api_key)
 
-    print("=" * 45)
-    print(f"  {PROJECT_NAME}")
-    print("=" * 45)
+    prompt = """
+    Create one original Instagram Reel script.
 
-    print(f"Version: {VERSION}")
-    print(f"Execution time: {now.isoformat()}")
-    print("Cloud automation: WORKING")
-    print("AI content engine: Not configured yet")
-    print("Instagram publishing: Not configured yet")
+    Topic: Motivation and Lifestyle
 
-    print("=" * 45)
-    print("InstaPilot AI executed successfully!")
+    Requirements:
+    - Strong opening hook
+    - Short, engaging voiceover
+    - Simple everyday English
+    - Useful and relatable message
+    - End with a natural call to action
+    - Include a caption and relevant hashtags
 
+    Do not copy existing social media content.
+    """
+
+    response = client.interactions.create(
+        model="gemini-3.8-flash",
+        input=prompt
+    )
+
+    print("INSTAPILOT AI CONTENT:")
+    print(response.output_text)
 
 if __name__ == "__main__":
-    run()
+    main()

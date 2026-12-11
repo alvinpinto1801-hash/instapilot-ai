@@ -1,4 +1,3 @@
-
 name: InstaPilot AI Automation
 
 on:
@@ -12,20 +11,27 @@ permissions:
 jobs:
   run-instapilot:
     runs-on: ubuntu-latest
-
     steps:
-      - name: Download project
+      - name: Check out project
         uses: actions/checkout@v4
-
       - name: Set up Python
         uses: actions/setup-python@v5
         with:
           python-version: "3.11"
-
-      - name: Install dependencies
+      - name: Install FFmpeg
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ffmpeg
+      - name: Install Python dependencies
         run: pip install -r requirements.txt
-
-      - name: Run InstaPilot AI
+      - name: Generate SalesDecoded Reel
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
         run: python main.py
+      - name: Upload Reel and caption
+        uses: actions/upload-artifact@v4
+        with:
+          name: salesdecoded-reel
+          path: dist/
+          if-no-files-found: error
+          retention-days: 7

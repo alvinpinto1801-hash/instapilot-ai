@@ -1,2 +1,3 @@
-
 google-genai
+gTTS
+Pillow

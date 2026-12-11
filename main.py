@@ -48,6 +48,33 @@ def make_slide(n, headline, copy, path):
     d.text((135,H-245), "FOLLOW @salesdecoded.daily", font=font(31,True), fill=(255,190,35))
     im.save(path)
 
+PRIMARY_MODEL = os.environ.get("GEMINI_MODEL", "gemini-3.8-flash")
+FALLBACK_MODEL = os.environ.get("GEMINI_FALLBACK_MODEL", "gemini-3.5-flash-lite")
+TRANSIENT_STATUS_CODES = {500, 502, 503, 504}
+
+def generate_reel_content(client, prompt):
+    try:
+        response = client.interactions.create(model=PRIMARY_MODEL, input=prompt)
+        print(f"Gemini generation succeeded with {PRIMARY_MODEL}.")
+        return response.output_text
+    except Exception as exc:
+        status = getattr(exc, "code", getattr(exc, "status_code", None))
+        try:
+            status = int(status)
+        except (TypeError, ValueError):
+            status = None
+
+        if status not in TRANSIENT_STATUS_CODES or FALLBACK_MODEL == PRIMARY_MODEL:
+            raise
+
+        print(
+            f"Primary model {PRIMARY_MODEL} returned HTTP {status}. "
+            f"Trying fallback model {FALLBACK_MODEL}."
+        )
+        response = client.interactions.create(model=FALLBACK_MODEL, input=prompt)
+        print(f"Gemini generation succeeded with fallback {FALLBACK_MODEL}.")
+        return response.output_text
+
 def main():
     key = os.environ.get("GEMINI_API_KEY")
     if not key:
@@ -62,8 +89,8 @@ Use exactly 5 scenes. Scene 1 needs a strong hook. No invented statistics.
 JSON structure:
 {"title":"short title","scenes":[{"headline":"short on-screen headline","screen_text":"short readable copy","voiceover":"spoken words"}],"caption":"Instagram caption with engagement prompt","hashtags":["#Sales","#ColdCalling"]}
 """
-    response = client.interactions.create(model="gemini-3.8-flash", input=prompt)
-    data = json.loads(response.output_text.strip())
+    output_text = generate_reel_content(client, prompt)
+    data = json.loads(output_text.strip())
     scenes = data.get("scenes", [])
     if len(scenes) != 5:
         raise ValueError("Expected exactly 5 scenes from Gemini.")

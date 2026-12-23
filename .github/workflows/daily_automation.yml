@@ -7,7 +7,9 @@ on:
       - "public-media/**"
   workflow_dispatch:
   schedule:
-    - cron: "30 3 * * *"
+    - cron: "30 1 * * *"  # 7:00 AM IST
+    - cron: "30 7 * * *"  # 1:00 PM IST
+    - cron: "30 13 * * *" # 7:00 PM IST
 
 permissions:
   contents: write
@@ -33,7 +35,7 @@ jobs:
       - name: Generate masked-presenter SalesDecoded Reel
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
-          EDGE_TTS_VOICE: en-IN-PrabhatNeural
+          EDGE_TTS_VOICE: en-US-AndrewNeural
         run: python main.py
       - name: Upload Reel and caption
         uses: actions/upload-artifact@v4

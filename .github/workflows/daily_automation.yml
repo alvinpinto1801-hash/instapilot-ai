@@ -3,12 +3,14 @@ name: InstaPilot AI Automation
 on:
   push:
     branches: [main]
+    paths-ignore:
+      - "public-media/**"
   workflow_dispatch:
   schedule:
     - cron: "30 3 * * *"
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   run-instapilot:
@@ -16,6 +18,8 @@ jobs:
     steps:
       - name: Check out project
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - name: Set up Python
         uses: actions/setup-python@v5
         with:
@@ -26,9 +30,10 @@ jobs:
           sudo apt-get install -y ffmpeg
       - name: Install Python dependencies
         run: pip install -r requirements.txt
-      - name: Generate SalesDecoded Reel
+      - name: Generate masked-presenter SalesDecoded Reel
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          EDGE_TTS_VOICE: en-IN-PrabhatNeural
         run: python main.py
       - name: Upload Reel and caption
         uses: actions/upload-artifact@v4
@@ -37,3 +42,15 @@ jobs:
           path: dist/
           if-no-files-found: error
           retention-days: 7
+      - name: Publish generated MP4 to public repository media
+        run: |
+          mkdir -p public-media
+          FILE="salesdecoded-$(date -u +%Y%m%d-%H%M%S).mp4"
+          cp dist/salesdecoded_reel.mp4 "public-media/$FILE"
+          echo "PUBLIC_REEL_URL=https://raw.githubusercontent.com/${{ github.repository }}/main/public-media/$FILE" >> "$GITHUB_STEP_SUMMARY"
+          echo "PUBLIC_REEL_URL=https://raw.githubusercontent.com/${{ github.repository }}/main/public-media/$FILE" >> "$GITHUB_OUTPUT"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add "public-media/$FILE"
+          git commit -m "Publish generated SalesDecoded Reel"
+          git push

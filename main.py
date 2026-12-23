@@ -11,7 +11,7 @@ from PIL import Image, ImageDraw, ImageFont
 
 OUT = Path("dist")
 W, H = 1080, 1920
-VOICE = os.environ.get("EDGE_TTS_VOICE", "en-IN-PrabhatNeural")
+VOICE = os.environ.get("EDGE_TTS_VOICE", "en-US-AndrewNeural")
 PRIMARY_MODEL = os.environ.get("GEMINI_MODEL", "gemini-3.8-flash")
 FALLBACK_MODEL = os.environ.get("GEMINI_FALLBACK_MODEL", "gemini-3.5-flash-lite")
 TRANSIENT_STATUS_CODES = {500, 502, 503, 504}
@@ -144,7 +144,7 @@ def extract_json(raw):
 
 
 async def make_voice(text, path):
-    communicate = edge_tts.Communicate(text=text, voice=VOICE, rate="+3%", pitch="+0Hz")
+    communicate = edge_tts.Communicate(text=text, voice=VOICE, rate="+14%", pitch="+0Hz")
     await communicate.save(str(path))
 
 
@@ -165,10 +165,10 @@ def main():
 Create an original funny 25-35 second Instagram Reel for SalesDecoded.
 Topic: how to open a cold call naturally without sounding scripted.
 Audience: SDRs, BDRs, account executives and salespeople worldwide.
-Voice: casual Indian English, friendly, confident, natural spoken rhythm. Use simple everyday words.
+Voice: neutral international English accent, fluent and conversational, friendly and confident. Speak at a lively natural pace, not slow or measured. Use contractions and everyday phrasing, with varied intonation and short natural pauses. Avoid Indian-accent imitation, robotic delivery, exaggerated enunciation, and corporate presenter cadence.
 Humour: relatable sales-floor humour, light sarcasm, no insulting prospects.
-Make it sound like a masked Indian sales creator talking directly to camera, not a corporate trainer.
-Exactly 5 scenes. Each voiceover should flow naturally into the next. 1-2 short spoken sentences per scene.
+Make it sound like a real creator talking directly to camera in a relaxed, spontaneous conversation, not a corporate trainer or voice assistant.
+Exactly 5 scenes. Each voiceover should flow naturally into the next. Use punchy spoken lines with natural contractions, varied sentence lengths and conversational transitions. 1-2 short spoken sentences per scene.
 Scene 1 must have a strong funny hook. No fake statistics. Avoid generic motivational language.
 Return ONLY valid JSON:
 {"title":"short title","scenes":[{"headline":"short punchy headline","screen_text":"one short supporting line","voiceover":"spoken words"}],"caption":"short conversational Instagram caption with a question","hashtags":["#Sales","#ColdCalling"]}

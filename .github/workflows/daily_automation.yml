@@ -53,4 +53,5 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add "public-media/$FILE"
           git commit -m "Publish generated SalesDecoded Reel"
+          git pull --rebase origin main
           git push

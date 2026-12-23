@@ -144,8 +144,24 @@ def extract_json(raw):
 
 
 async def make_voice(text, path):
-    communicate = edge_tts.Communicate(text=text, voice=VOICE, rate="+14%", pitch="+0Hz")
-    await communicate.save(str(path))
+    # Edge TTS occasionally closes a connection before returning audio.
+    # Retry briefly, then rotate through neutral US voices.
+    voices = [VOICE, "en-US-GuyNeural", "en-US-JennyNeural", "en-US-AriaNeural"]
+    last_error = None
+    for voice in dict.fromkeys(voices):
+        for attempt in range(3):
+            try:
+                communicate = edge_tts.Communicate(
+                    text=text, voice=voice, rate="+14%", pitch="+0Hz"
+                )
+                await communicate.save(str(path))
+                print(f"VOICE_USED={voice}")
+                return
+            except Exception as exc:
+                last_error = exc
+                print(f"Voice {voice} attempt {attempt + 1} failed: {exc}")
+                await asyncio.sleep(2 * (attempt + 1))
+    raise RuntimeError(f"All Edge TTS voices failed: {last_error}")
 
 
 def duration_of(path):
@@ -155,23 +171,58 @@ def duration_of(path):
     ).strip())
 
 
+def fetch_market_context():
+    """Fetch a small set of recent US business and sales headlines for timely ideas."""
+    import urllib.request
+    import xml.etree.ElementTree as ET
+    from urllib.parse import quote
+
+    queries = [
+        "United States business retail technology AI sales market",
+        "US business hiring economy consumer spending sales trends",
+    ]
+    items = []
+    for query in queries:
+        url = "https://news.google.com/rss/search?q=" + quote(query) + "&hl=en-US&gl=US&ceid=US:en"
+        try:
+            request = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
+            with urllib.request.urlopen(request, timeout=12) as response:
+                root = ET.fromstring(response.read())
+            for item in root.findall(".//item")[:5]:
+                title = (item.findtext("title") or "").strip()
+                source = (item.findtext("source") or "").strip()
+                pubdate = (item.findtext("pubDate") or "").strip()
+                if title:
+                    items.append(f"- {title} | {source} | {pubdate}")
+        except Exception as exc:
+            print(f"Market news feed unavailable: {exc}")
+    return "\\n".join(dict.fromkeys(items))[:5000]
+
+
 def main():
     key = os.environ.get("GEMINI_API_KEY")
     if not key:
         raise ValueError("GEMINI_API_KEY is missing from GitHub Actions secrets.")
     OUT.mkdir(exist_ok=True)
     client = genai.Client(api_key=key)
-    prompt = """
-Create an original funny 25-35 second Instagram Reel for SalesDecoded.
-Topic: how to open a cold call naturally without sounding scripted.
-Audience: SDRs, BDRs, account executives and salespeople worldwide.
-Voice: neutral international English accent, fluent and conversational, friendly and confident. Speak at a lively natural pace, not slow or measured. Use contractions and everyday phrasing, with varied intonation and short natural pauses. Avoid Indian-accent imitation, robotic delivery, exaggerated enunciation, and corporate presenter cadence.
-Humour: relatable sales-floor humour, light sarcasm, no insulting prospects.
-Make it sound like a real creator talking directly to camera in a relaxed, spontaneous conversation, not a corporate trainer or voice assistant.
+    market_context = fetch_market_context()
+    today = __import__("datetime").date.today().isoformat()
+    prompt = f"""
+Create an original funny, useful 25-35 second Instagram Reel for SalesDecoded.
+Audience: SDRs, BDRs, account executives, sales managers and people building a sales career, especially in the United States.
+Today's date: {today}.
+Recent US business headlines to consider (use only if relevant):
+{market_context}
+
+Choose ONE timely angle from current US business news, consumer behaviour, technology, hiring, AI, retail, business spending, or a relevant upcoming US holiday. If the headlines are weak or unrelated to sales, choose a genuinely useful evergreen sales lesson instead. Never invent a breaking-news event, statistic, company announcement, or source. If using a headline, accurately explain the sales lesson and name the source in the caption.
+Rotate topics. Do not default to cold calling every time. Cover prospecting, cold calls, discovery, objections, follow-up, negotiation, closing, pipeline hygiene, CRM, sales career advice, AI in sales, buyer behaviour, and relatable sales humour.
+Voice: neutral international English accent, fluent and conversational, friendly and confident. Speak at a lively natural pace. Use contractions and everyday phrasing, varied intonation and short natural pauses. Avoid robotic delivery and corporate presenter cadence.
+Humour: relatable sales-floor humour, light sarcasm, never insulting prospects.
 Exactly 5 scenes. Each voiceover should flow naturally into the next. Use punchy spoken lines with natural contractions, varied sentence lengths and conversational transitions. 1-2 short spoken sentences per scene.
-Scene 1 must have a strong funny hook. No fake statistics. Avoid generic motivational language.
+Scene 1 must have a strong hook. No fake statistics. Avoid generic motivational language.
+End the caption with a natural invitation to follow @salesdecoded.daily and, where a business needs B2B lead generation, market research, cold calling, email campaigns, LinkedIn outreach or appointment setting, visit https://www.vereviq.com/ and contact Alvin Pinto.
 Return ONLY valid JSON:
-{"title":"short title","scenes":[{"headline":"short punchy headline","screen_text":"one short supporting line","voiceover":"spoken words"}],"caption":"short conversational Instagram caption with a question","hashtags":["#Sales","#ColdCalling"]}
+{{"title":"short title","scenes":[{{"headline":"short punchy headline","screen_text":"one short supporting line","voiceover":"spoken words"}}],"caption":"short conversational Instagram caption with a question","hashtags":["#Sales","#SalesTips"]}}
 """
     data = extract_json(generate_reel_content(client, prompt))
     scenes = data.get("scenes", [])

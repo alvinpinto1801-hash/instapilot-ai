@@ -7,9 +7,7 @@ on:
       - "public-media/**"
   workflow_dispatch:
   schedule:
-    - cron: "30 1 * * *"  # 7:00 AM IST
-    - cron: "30 7 * * *"  # 1:00 PM IST
-    - cron: "30 13 * * *" # 7:00 PM IST
+    - cron: "0 14 * * 1-5" # 9:00 AM US Eastern (winter), weekday content run
 
 permissions:
   contents: write
